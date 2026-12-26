@@ -1,0 +1,12 @@
+// Mude VERSAO junto com o "v" do rodapé a cada publicação: é isso que dispara o aviso de atualização.
+const VERSAO='jokenpo-v1.0.0';
+const ARQUIVOS=['./','index.html','404.html','manifest.webmanifest','icon-192.png','icon-512.png'];
+addEventListener('install',e=>e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS))));
+addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('jokenpo-')&&n!==VERSAO).map(n=>caches.delete(n)))).then(()=>clients.claim())));
+addEventListener('message',e=>{if(e.data==='pular')skipWaiting()});
+addEventListener('fetch',e=>{
+  if(e.request.method!=='GET')return;
+  const fonte=/fonts\.(googleapis|gstatic)\.com$/.test(new URL(e.request.url).hostname);
+  if(!fonte&&!e.request.url.startsWith(registration.scope))return;
+  e.respondWith(caches.match(e.request).then(r=>r||fetch(e.request).then(n=>{if(fonte){const c=n.clone();e.waitUntil(caches.open(VERSAO).then(k=>k.put(e.request,c)))}return n})));
+});
