@@ -2,6 +2,7 @@ import*as T from'three';
 import{GLTFLoader}from'./vendor/loaders/GLTFLoader.js';
 import{criarMao,POSES,TORTOS}from'./mao3d.js';
 import{criarCastigos,criarParticulas}from'./castigos.js';
+import{compor}from'./trilha.js';
 const $=i=>document.getElementById(i),fundo=$('fundo'),g=fundo.getContext('2d'),palco=$('stage');
 const INK='#231815',PI=Math.PI,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clone=o=>JSON.parse(JSON.stringify(o));
 const NOMES=['Pedra','Papel','Tesoura'],CHAVES=['pedra','papel','tesoura'];
@@ -67,9 +68,19 @@ const boom=$('boom');
 function say(txt,p,dx=0,dy=0){const q=p.clone().project(cam),X=Math.max(80,Math.min(W-80,(q.x+1)*W/2+dx)),Y=Math.max(70,Math.min(H-60,(1-q.y)*H/2+dy));boom.lastElementChild.textContent=txt;boom.style.left=X+'px';boom.style.top=Y+'px';boom.hidden=false;boom.classList.remove('pop');void boom.offsetWidth;boom.classList.add('pop');clearTimeout(say.t);say.t=setTimeout(()=>boom.hidden=true,750)}
 
 /* ---------- som ---------- */
-let ac,on=true;
-function noise(ms,f,v,type='lowpass'){if(!on||!ac)return;const n=ac.sampleRate*ms/1000|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),k=ac.createGain();s.buffer=b;q.type=type;q.frequency.value=f;k.gain.value=v;s.connect(q).connect(k).connect(ac.destination);s.start()}
-function tone(f,to,ms,v,type='triangle'){if(!on||!ac)return;const o=ac.createOscillator(),k=ac.createGain(),t=ac.currentTime,e=t+ms/1000;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,e);k.gain.setValueAtTime(v,t);k.gain.exponentialRampToValueAtTime(.001,e);o.connect(k).connect(ac.destination);o.start();o.stop(e)}
+let ac,geral,musica,combate,on=true;try{on=localStorage.getItem('jokenpo-som')!=='0'}catch{}
+// só depois de um toque o navegador libera som; cada toque também acorda o som que o iPhone parou
+function abreSom(){
+  if(!ac){try{ac=new AudioContext()}catch{return}
+    const limite=ac.createDynamicsCompressor(),ganho=(v,para)=>{const k=ac.createGain();k.gain.value=v;k.connect(para);return k};limite.connect(ac.destination);
+    geral=ganho(on?1:0,limite);musica=ganho(.75,geral);combate=ganho(0,musica);
+    compor().then(({base,luta})=>{const t=ac.currentTime+.05;for(const[b,para]of[[base,musica],[luta,combate]]){const f=ac.createBufferSource();f.buffer=b;f.loop=true;f.connect(para);f.start(t)}}).catch(e=>console.warn('trilha:',e.message))}
+  if(ac.state!=='running'&&!document.hidden)ac.resume().catch(()=>{})}
+for(const e of['pointerdown','pointerup','keydown'])addEventListener(e,abreSom,{capture:true});
+document.addEventListener('visibilitychange',()=>{if(ac)(document.hidden?ac.suspend():ac.resume()).catch(()=>{})});
+const volume=(k,v,s=.08)=>k&&k.gain.setTargetAtTime(v,ac.currentTime,s);
+function noise(ms,f,v,type='lowpass'){if(!on||!ac)return;const n=ac.sampleRate*ms/1000|0,b=ac.createBuffer(1,n,ac.sampleRate),d=b.getChannelData(0);for(let i=0;i<n;i++)d[i]=(Math.random()*2-1)*(1-i/n)**2;const s=ac.createBufferSource(),q=ac.createBiquadFilter(),k=ac.createGain();s.buffer=b;q.type=type;q.frequency.value=f;k.gain.value=v;s.connect(q).connect(k).connect(geral);s.start()}
+function tone(f,to,ms,v,type='triangle'){if(!on||!ac)return;const o=ac.createOscillator(),k=ac.createGain(),t=ac.currentTime,e=t+ms/1000;o.type=type;o.frequency.setValueAtTime(f,t);o.frequency.exponentialRampToValueAtTime(to,e);k.gain.setValueAtTime(v,t);k.gain.exponentialRampToValueAtTime(.001,e);o.connect(k).connect(geral);o.start();o.stop(e)}
 const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 
 /* ---------- animação ---------- */
@@ -133,20 +144,20 @@ const msg=t=>$('msg').textContent=t,picks=[...document.querySelectorAll('#picks 
 function show(){[['sMe',0],['sOp',1]].forEach(([id,k])=>document.querySelectorAll('#'+id+' i').forEach((e,i)=>e.classList.toggle('on',(k?1-i:i)<score[k])))}
 async function play(mine){
   if(busy)return;busy=true;
-  try{ac??=new AudioContext();ac.resume()}catch{}
+  abreSom();volume(combate,.9);
   picks.forEach((b,i)=>{b.disabled=true;b.classList.toggle('sel',i===mine)});
   const his=Math.random()*3|0;hands.forEach(h=>h.cas.varrer());
   for(const n of['Pedra…','papel…','tesoura…']){msg(n);tone(300,180,90,.3);
     await Promise.all(hands.map(h=>go(h,ahead(h,-.16),150)));await Promise.all(hands.map(h=>go(h,ahead(h,.04),150,inn)));buzz(10)}
-  msg('já!');tone(420,640,150,.35);
+  msg('já!');tone(420,640,150,.35);volume(musica,.18,.03); // a trilha segura a respiração no resultado
   await Promise.all([pose(me,POSES[CHAVES[mine]],130),pose(op,POSES[CHAVES[his]],130),back(me,130),back(op,130)]);
   await wait(650);
   const v=judge(mine,his);
-  if(!v){msg(`Empate: ${NOMES[mine].toLowerCase()} com ${NOMES[his].toLowerCase()}. De novo!`);await wait(1300)}
+  if(!v){volume(musica,.75,.3);msg(`Empate: ${NOMES[mine].toLowerCase()} com ${NOMES[his].toLowerCase()}. De novo!`);await wait(1300)}
   else{
     const w=v>0?me:op,l=v>0?op:me,[t,hit]=HIT[v>0?mine:his];
-    msg(`${t}!`);await wait(350);await hit(w,l);score[w.who]++;show();
-    if(score[w.who]===2){
+    msg(`${t}!`);await wait(350);volume(musica,.4);await hit(w,l);volume(musica,.75,.3);score[w.who]++;show();
+    if(score[w.who]===2){volume(combate,0,.3);volume(musica,.3);
       msg(v>0?`Você venceu por ${score[0]} a ${score[1]}!`:`A máquina venceu por ${score[1]} a ${score[0]}.`);
       [523,659,784].forEach((f,i)=>setTimeout(()=>v>0?tone(f,f,260,.3):tone(f/2,f/3,300,.25),i*150));
       pose(w,POSES.tesoura,200);for(let i=0;i<3;i++){await go(w,ahead(w,.14),170,out);await go(w,ahead(w,0),170)}
@@ -154,8 +165,8 @@ async function play(mine){
     msg(v>0?'Ponto seu!':'Ponto da máquina.');await wait(1100)}
   // entre rodadas: curativos, e os dedos continuam meio tortos
   await Promise.all(hands.flatMap(h=>{if(h.machucado){h.machucado=false;h.cas.curar();h.mao.torto*=.3}return[pose(h,POSES.pedra,220),back(h,220)]}));
-  busy=false;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg(v?'Próxima rodada: escolha':'Escolha de novo')}
-function reset(){score=[0,0];show();hands.forEach(h=>{h.machucado=false;h.cas.limpar();h.mao.torto=0;h.mao.misturar(POSES.pedra,POSES.pedra,1);home(h)});sangue.limpar();campo();busy=false;$('picks').hidden=false;$('again').hidden=true;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg('Escolha sua jogada')}
+  volume(combate,0,.4);busy=false;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg(v?'Próxima rodada: escolha':'Escolha de novo')}
+function reset(){volume(musica,.75,.3);score=[0,0];show();hands.forEach(h=>{h.machucado=false;h.cas.limpar();h.mao.torto=0;h.mao.misturar(POSES.pedra,POSES.pedra,1);home(h)});sangue.limpar();campo();busy=false;$('picks').hidden=false;$('again').hidden=true;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg('Escolha sua jogada')}
 
 /* ---------- ícones dos botões: a própria mão 3D ---------- */
 export function retrato(chave,n,k=1,ctx){
@@ -164,5 +175,6 @@ export function retrato(chave,n,k=1,ctx){
   r.render(s,c);ctx.drawImage(r.domElement,0,0);m.forEach(o=>o.visible=true);op.grupo.visible=true}
 picks.forEach((b,i)=>{b.onclick=()=>play(i);retrato(CHAVES[i],156,1,b.firstChild.getContext('2d'))});
 $('replay').onclick=reset;
-$('sound').onclick=()=>{on=!on;$('sound').textContent=on?'Som ligado':'Som mudo';$('sound').setAttribute('aria-pressed',on)};
+const rotuloSom=()=>{$('sound').textContent=on?'Som ligado':'Som mudo';$('sound').setAttribute('aria-pressed',on)};rotuloSom();
+$('sound').onclick=()=>{on=!on;try{localStorage.setItem('jokenpo-som',on?'1':'0')}catch{}volume(geral,on?1:0,.01);rotuloSom()};
 size();reset();new ResizeObserver(size).observe(palco);requestAnimationFrame(frame);
