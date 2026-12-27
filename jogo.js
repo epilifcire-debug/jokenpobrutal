@@ -175,7 +175,7 @@ export function retrato(chave,n,k=1,ctx){
   r.render(s,c);ctx.drawImage(r.domElement,0,0);m.forEach(o=>o.visible=true);op.grupo.visible=true}
 picks.forEach((b,i)=>{b.onclick=()=>play(i);retrato(CHAVES[i],156,1,b.firstChild.getContext('2d'))});
 $('replay').onclick=reset;
-try{if(!localStorage.getItem('jokenpo-aviso')){$('aviso').showModal();localStorage.setItem('jokenpo-aviso','1')}}catch{}
+try{if(!localStorage.getItem('jokenpo-aviso'))window.abertura.then(()=>{$('aviso').showModal();localStorage.setItem('jokenpo-aviso','1')})}catch{}
 function perguntaSair(){if(!$('again').hidden||!busy&&!score[0]&&!score[1])return false;$('sair').showModal();return true}
 $('sairSim').onclick=()=>{saindo=true;history.back()};
 // Voltar do Android: fecha o que estiver aberto ou pergunta, em vez de sair do jogo no meio da partida.
