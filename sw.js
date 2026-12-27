@@ -1,5 +1,5 @@
 // Mude VERSAO junto com o "v" do rodapé a cada publicação: é isso que dispara o aviso de atualização.
-const VERSAO='jokenpo-v2.3.0';
+const VERSAO='jokenpo-v2.3.1';
 const ARQUIVOS=['./','index.html','404.html','manifest.webmanifest','icon-192.png','icon-512.png','jogo.js','mao3d.js','castigos.js','trilha.js','mao.glb','vendor/three.module.min.js','vendor/loaders/GLTFLoader.js','vendor/utils/BufferGeometryUtils.js','vendor/geometries/DecalGeometry.js'];
 addEventListener('install',e=>e.waitUntil(caches.open(VERSAO).then(c=>c.addAll(ARQUIVOS.map(a=>new Request(a,{cache:'reload'}))))));
 addEventListener('activate',e=>e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n.startsWith('jokenpo-')&&n!==VERSAO).map(n=>caches.delete(n)))).then(()=>clients.claim())));

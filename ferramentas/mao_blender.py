@@ -32,6 +32,18 @@ def tira(M):
     for i,m in enumerate(M):
         q=np.eye(4);q[:3,3]=-R[i];o.append(m@q)
     return np.array(o)
+def dseg(a,b):
+    u=b-a;t=np.clip((S-a)@u/(u@u),0,1);return np.linalg.norm(S-a-t[:,None]*u,axis=1)
+JT=[R[ix['thumb1']],R[ix['thumb2']],R[ix['thumb3']],tips['thumb']];DPOL=np.min([dseg(JT[k],JT[k+1]) for k in range(3)],0);RAIO=.23
+from scipy.sparse import coo_matrix,diags
+from scipy.sparse.linalg import spsolve
+def cotan():
+    I=[];J=[];K=[]
+    for a,b,c in((0,1,2),(1,2,0),(2,0,1)):
+        p,q,o=S[FS[:,a]],S[FS[:,b]],S[FS[:,c]];u,w=p-o,q-o;k=np.clip((u*w).sum(1)/np.maximum(np.linalg.norm(np.cross(u,w),axis=1),1e-9),.05,8)/2
+        I+=[FS[:,a],FS[:,b]];J+=[FS[:,b],FS[:,a]];K+=[k,k]
+    A=coo_matrix((np.concatenate(K),(np.concatenate(I),np.concatenate(J))),shape=(len(S),)*2).tocsr();return diags(np.asarray(A.sum(1)).ravel())-A
+LAP=cotan()
 # ---- Blender ----
 bpy.ops.wm.read_factory_settings(use_empty=True);C=bpy.context
 me=bpy.data.meshes.new('mao');me.from_pydata(S.tolist(),[],FS.tolist());me.update();ob=bpy.data.objects.new('mao',me);C.scene.collection.objects.link(ob)
@@ -55,7 +67,11 @@ import sys
 MODO=sys.argv[1] if len(sys.argv)>1 else 'mix'
 if MODO=='velho':W=V
 elif MODO=='mix':
-    t=[ix['thumb'+c] for c in'123'];pol=np.clip((W[:,t].sum(1)+V[:,t].sum(1))*1.2,0,1)[:,None];W=V*(1-pol)+(.5*V+.5*W)*pol
+    # base do polegar: peso harmônico (como calor em chapa) entre o polegar e o resto da palma, sem degrau
+    t=[ix['thumb'+c] for c in'123'];quente=(V[:,t].sum(1)>.97)&(DPOL<.09);frio=(DPOL>RAIO)|(S[:,1]<.09)|(V[:,[k for k in range(1,B) if k not in t]].sum(1)>.6)
+    livre=~(quente|frio);pol=quente.astype(float);pol[livre]=spsolve(LAP[livre][:,livre].tocsc(),-LAP[livre][:,quente]@np.ones(quente.sum()))
+    resto=V.copy();resto[:,t]=0;resto/=np.maximum(resto.sum(1,keepdims=True),1e-9);resto[resto.sum(1)<.5]=np.eye(B)[0]
+    novo=resto*(1-pol)[:,None];novo[:,t[1]]=np.minimum(V[:,t[1]],pol);novo[:,t[2]]=np.minimum(V[:,t[2]],pol-novo[:,t[1]]);novo[:,t[0]]=pol-novo[:,t[1]]-novo[:,t[2]];W=novo
 o=np.argsort(-W,1)[:,:4];Q=np.zeros_like(W);np.put_along_axis(Q,o,np.take_along_axis(W,o,1),1);W=Q/Q.sum(1,keepdims=True)
 for g in ob.vertex_groups:g.remove(range(len(S)))
 for v,b in zip(*np.nonzero(W>0)):ob.vertex_groups[nomes[b]].add([int(v)],float(W[v,b]),'REPLACE')
@@ -88,26 +104,40 @@ def alvo(p):
     for i,n in enumerate(nomes):
         rest=np.array(ar.bones[n].matrix_local);q=np.eye(4);q[:3,3]=-R[i];ao.pose.bones[n].matrix=Matrix((M[i]@q@rest).tolist());C.view_layer.update()
     e=ob.evaluated_get(C.evaluated_depsgraph_get()).data;v=np.zeros(len(S)*3,'f4');e.vertices.foreach_get('co',v);return v.reshape(-1,3).astype(float),tira(M)
-def corretiva(p,nos=()):
-    v,T=alvo(p);v,m=alisa(v);A=np.einsum('vb,bij->vij',W,T);lbs=np.einsum('vij,vj->vi',A[:,:3,:3],S)+A[:,:3,3]
+def almofada(v):
+    # refaz a pele da base do polegar como superfície única: curvatura mínima (LAP²) presa às bordas, mais o volume do músculo
+    c0,c1=np.array([JT[0][0]+.02,.20,-.05]),R[ix['thumb2']]*.35+R[ix['thumb1']]*.65
+    q=np.clip((.20-dseg(c0,c1))/.09,0,1);q=q*q*(3-2*q);q*=np.clip((N0[:,0]+.9)/.6,0,1)*np.clip((S[:,1]-.07)/.05,0,1)*np.clip(1-(W[:,ix['thumb2']]+W[:,ix['thumb3']]-.35)/.4,0,1)
+    for _ in range(4):q=.5*q+.5*media(q)
+    p=PRESO*np.clip((1-q)/.75-.33,0,1)**3+1e-5;A=(LAP.T@LAP+diags(p)).tocsc();f=np.stack([spsolve(A,p*v[:,k]) for k in range(3)],1)
+    n=normais(f);return f+n*(CHEIO*q**1.5)[:,None],q[:,None]
+PRESO=float(sys.argv[3]) if len(sys.argv)>3 else 50;CHEIO=float(sys.argv[4]) if len(sys.argv)>4 else .012
+def corretiva(p,nos=(),base=False):
+    v,T=alvo(p);v,m=alisa(v)
+    if base:
+        v,q=almofada(v);m=np.maximum(m,q);global QB;QB=q[:,0]
+    A=np.einsum('vb,bij->vij',W,T);lbs=np.einsum('vij,vj->vi',A[:,:3,:3],S)+A[:,:3,3]
     print('erro no Blender x JS',np.abs(v-lbs).max().round(3))
     inv=np.linalg.inv(A[:,:3,:3]+1e-3*np.eye(3));d=np.einsum('vij,vj->vi',inv,v-lbs)
     # nós dos dedos: volume no lado de fora da junta dobrada
     for n,am,sg in nos:
         r=S-R[ix[n]];d+=(am*np.exp(-(r**2).sum(1)/sg**2)*np.clip(-N0[:,0],0,1))[:,None]*N0
-    L=np.linalg.norm(d,axis=1);d*=np.minimum(1,.07/np.maximum(L,1e-9))[:,None]
+    L=np.linalg.norm(d,axis=1);d*=np.minimum(1,.12/np.maximum(L,1e-9))[:,None]
     n=normais(np.einsum('vij,vj->vi',A[:,:3,:3],S+d)+A[:,:3,3])
     for _ in range(8):n=n*(1-.6*m)+.6*m*media(n)
     n=np.einsum('vji,vj->vi',A[:,:3,:3],n);n/=np.maximum(np.linalg.norm(n,axis=1,keepdims=True),1e-9);dn=n-N0
     mexe=np.ones(len(S));mexe[(np.abs(W@np.ones(B)-1)<1)&(np.linalg.norm(d,axis=1)<8e-4)&(np.linalg.norm(dn,axis=1)<.08)]=0
-    return d*mexe[:,None],dn*mexe[:,None],v
+    for _ in range(6):mexe=np.maximum(mexe,.0)*.4+.6*media(mexe)
+    mexe=np.clip(mexe*1.4,0,1);mexe[mexe<.02]=0
+    d,dn=d*mexe[:,None],dn*mexe[:,None];nada=(np.linalg.norm(d,axis=1)<4e-4)&(np.linalg.norm(dn,axis=1)<.035);d[nada]=0;dn[nada]=0 # arquivo menor
+    return d,dn,v
 POS=json.load(open('poses.json'));out=[];post={}
 for d in DED:
     q=dict(PAPEL);q[d]=POS['pedra'][d];x=corretiva(q,[(d+'1',.02,.055),(d+'2',.022,.045),(d+'3',.008,.03)]);out.append(x)
 for k in('pedra','tesoura'):
-    q=dict(PAPEL);q['thumb']=POS[k]['thumb'];out.append(corretiva(q,[]))
+    q=dict(PAPEL);q['thumb']=POS[k]['thumb'];out.append(corretiva(q,[],True))
 # onde a pele comprime muito, o contorno preto do avesso vira rabisco: afina ali
-dob=np.array([np.clip((aperto(v)[0]-.35)/.4,0,1) for _,_,v in out]);dedo=dob[:4].argmin(0);dobra=dob[:4].min(0);pol=dob[4:].min(0);i1=np.linalg.norm(S-R[ix['index1']],axis=1);perto=(i1<.17)&(N0[:,0]>-.2)&(S[:,1]<R[ix['index1']][1]+.05);pol=np.where(perto,np.minimum(pol,np.minimum(dobra,np.clip((i1-.09)/.06,0,1))),pol);fino=np.ones(len(S))
+dob=np.array([np.clip((aperto(v)[0]-.35)/.4,0,1) for _,_,v in out]);dedo=dob[:4].argmin(0);dobra=dob[:4].min(0);pol=np.minimum(dob[4:].min(0),np.clip(1-1.3*QB*np.clip((N0[:,0]-.3)/.3,0,1),0,1));i1=np.linalg.norm(S-R[ix['index1']],axis=1);perto=(i1<.17)&(N0[:,0]>.35)&(S[:,1]<R[ix['index1']][1]+.05);pol=np.where(perto,np.minimum(pol,np.minimum(dobra,np.clip((i1-.09)/.06,0,1))),pol);fino=np.ones(len(S))
 # sulcos do modelo (linhas da palma e das juntas): o contorno saía por eles em pedaços
 cava=S
 for _ in range(3):cava=media(cava)
