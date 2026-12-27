@@ -1,6 +1,6 @@
 import*as T from'three';
 import{GLTFLoader}from'./vendor/loaders/GLTFLoader.js';
-import{criarMao,POSES,TORTOS}from'./mao3d.js';
+import{criarMao,contornoMao,POSES}from'./mao3d.js';
 import{criarCastigos,criarParticulas}from'./castigos.js';
 import{compor}from'./trilha.js';
 const $=i=>document.getElementById(i),fundo=$('fundo'),g=fundo.getContext('2d'),palco=$('stage');
@@ -33,7 +33,7 @@ function lamina(d){const f=new T.Shape();f.moveTo(-.055*d,-.02);f.lineTo(.05*d,-
 async function hand(who){
   const raiz=(await ler()).scene,mao=criarMao(T,raiz);let malha;raiz.traverse(o=>{if(o.isSkinnedMesh)malha=o});
   malha.material.roughness=.62;malha.material.metalness=0;malha.material.color.setRGB(...(who?[1.5,1.75,1.9]:[.72,.64,.6]));
-  const borda=new T.SkinnedMesh(malha.geometry,tinta());borda.bind(malha.skeleton,malha.bindMatrix);borda.frustumCulled=false;malha.parent.add(borda);
+  const borda=new T.SkinnedMesh(malha.geometry,contornoMao(new T.MeshBasicMaterial({color:0x231815,side:T.BackSide}),.014));borda.morphTargetInfluences=malha.morphTargetInfluences;borda.bind(malha.skeleton,malha.bindMatrix);borda.frustumCulled=false;malha.parent.add(borda);
   mao.misturar(POSES.pedra,POSES.pedra,1);const cas=criarCastigos(T,mao,malha,borda,mundo,sangue);
   const manga=comBorda(new T.CylinderGeometry(.19,.27,2.4,32),std(who?0x3d5a98:0xe2574c)),punho=comBorda(new T.CylinderGeometry(.205,.205,.12,32),std(0xffffff));manga.position.set(-.1,-1.2,0);punho.position.set(-.1,.02,0);raiz.add(manga,punho);
   const pedra=pedra3d();pedra.position.set(.14,.62,.02);const folha=folha3d();folha.position.set(.13,.8,.02);folha.rotation.set(0,PI/2,0);raiz.add(pedra,folha);

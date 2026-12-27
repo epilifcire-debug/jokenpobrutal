@@ -23,7 +23,7 @@ export function criarCastigos(T,mao,malha,borda,cena,sangue){
   const inflar=borda.material.onBeforeCompile,idx=geo.index;
   for(const d of dedos){
     const tri=[];for(let i=0;i<idx.count;i+=3){const t=[0,1,2].map(k=>idx.getX(i+k));if(t.some(k=>corte[k*2+d.f]>0))tri.push(...t)}
-    const g2=new T.BufferGeometry();for(const n of['position','normal','uv','corte'])g2.setAttribute(n,geo.attributes[n]);g2.setIndex(tri);
+    const g2=new T.BufferGeometry();for(const n of['position','normal','uv','corte','_fino'])g2.setAttribute(n,geo.attributes[n]);g2.setIndex(tri);
     d.pivo=d.C.clone().lerp(d.ponta,.5);d.solto=new T.Group();d.solto.matrixAutoUpdate=false;const eixo='xy'[d.f];
     d.pele=recorte(malha.material.clone(),`vCorte.${eixo}<0.`,'solto'+eixo);const b=borda.material.clone();b.onBeforeCompile=inflar;recorte(b,`vCorte.${eixo}<0.`,'solto'+eixo);
     for(const m of[d.pele,b]){const o=new T.Mesh(g2,m);o.position.copy(d.pivo).negate();o.frustumCulled=false;d.solto.add(o)}
