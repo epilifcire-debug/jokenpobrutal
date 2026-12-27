@@ -1,0 +1,1 @@
+import {NodeIO} from '@gltf-transform/core';import fs from 'fs';const n=process.argv[2],d=await new NodeIO().read(`../maos/${n}_p.glb`);fs.writeFileSync(`../maos/${n}_tex.jpg`,d.getRoot().listTextures()[0].getImage())

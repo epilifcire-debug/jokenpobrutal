@@ -7,8 +7,8 @@
 <meta name="claude:search" content="Jogo de pedra, papel e tesoura (jokenpô) contra a máquina, em melhor de 3. Mãos em 3D, com cara de desenho animado, se enfrentam e a perdedora leva um castigo exagerado: pedrada com dedos tortos, dedo cortado com espirro de sangue ou vários cortes de papel. Visual de gibi em amarelo e turquesa.">
 <meta name="theme-color" content="#f6c445">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon-192.png?v=2.4.0" type="image/png">
-<link rel="apple-touch-icon" href="icon-180.png?v=2.4.0">
+<link rel="icon" href="icon-192.png?v=3.0.0" type="image/png">
+<link rel="apple-touch-icon" href="icon-180.png?v=3.0.0">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Figtree:wght@500;700&display=swap">
 <script type="importmap">{"imports":{"three":"./vendor/three.module.min.js"}}</script>
 <style>
@@ -35,7 +35,7 @@ button:active{transform:translateY(3px)}
   @media (orientation:landscape) and (max-height:560px){#abertura{flex-direction:row}#abertura .logoAb{width:40vw}#abertura .anim{width:min(76vh,44vw)}}
   @media (prefers-reduced-motion:reduce){#abertura .anim{display:none}}
 </style>
-<div id="abertura" aria-hidden="true"><img class="logoAb" src="logo.webp?v=2.4.0" alt=""><img class="anim" src="abertura.webp?v=2.4.0" alt="" width="540" height="540"></div>
+<div id="abertura" aria-hidden="true"><img class="logoAb" src="logo.webp?v=3.0.0" alt=""><img class="anim" src="abertura.webp?v=3.0.0" alt="" width="540" height="540"></div>
 <script>
 window.abertura = new Promise(pronto => {
   const a = document.getElementById('abertura'), anim = a.querySelector('.anim');
@@ -102,7 +102,7 @@ footer{grid-area:pe;padding:2px 16px 4px;font-size:13px}footer small{display:inl
 <button data-p="2" disabled><canvas width="156" height="156" aria-hidden="true"></canvas>Tesoura</button>
 </div>
 <div id="again" hidden><button id="replay">Jogar de novo</button></div>
-<footer><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><small>v2.4.0</small></footer>
+<footer><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><small>v3.0.0</small></footer>
 
 <dialog id="aviso" aria-labelledby="at"><h2 id="at">Antes de lutar</h2>
 <p>O jogo tem sangue e dedo cortado, tudo em desenho animado. Pode não agradar crianças pequenas.</p>
@@ -110,7 +110,7 @@ footer{grid-area:pe;padding:2px 16px 4px;font-size:13px}footer small{display:inl
 <dialog id="sair" aria-labelledby="st"><h2 id="st">Sair da luta?</h2>
 <p>O placar desta luta se perde.</p>
 <form method="dialog"><button autofocus>Continuar lutando</button><button id="sairSim" class="claro">Sair</button></form></dialog>
-<dialog id="dlg" aria-labelledby="dt"><img src="logo.webp?v=2.4.0" alt="" width="800" height="644" style="display:block;width:190px;height:auto;margin:0 auto 8px"><h2 id="dt" tabindex="-1" autofocus style="outline:none">Regras</h2>
+<dialog id="dlg" aria-labelledby="dt"><img src="logo.webp?v=3.0.0" alt="" width="800" height="644" style="display:block;width:190px;height:auto;margin:0 auto 8px"><h2 id="dt" tabindex="-1" autofocus style="outline:none">Regras</h2>
 <ul><li>Pedra quebra a tesoura: a perdedora leva uma pedrada e fica com os dedos tortos.</li>
 <li>Tesoura corta o papel: a perdedora perde um dedo.</li>
 <li>Papel embrulha a pedra: a perdedora fica cheia de cortes de papel.</li>

@@ -1,11 +1,11 @@
 import*as T from'three';
 import{GLTFLoader}from'./vendor/loaders/GLTFLoader.js';
-import{criarMao,contornoMao,POSES}from'./mao3d.js';
-import{criarCastigos,criarParticulas}from'./castigos.js';
+import{criarMaos,CHAVES}from'./maos.js';
+import{criarParticulas}from'./castigos.js';
 import{compor}from'./trilha.js';
 const $=i=>document.getElementById(i),fundo=$('fundo'),g=fundo.getContext('2d'),palco=$('stage');
-const INK='#231815',PI=Math.PI,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z),clone=o=>JSON.parse(JSON.stringify(o));
-const NOMES=['Pedra','Papel','Tesoura'],CHAVES=['pedra','papel','tesoura'];
+const INK='#231815',PI=Math.PI,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const NOMES=['Pedra','Papel','Tesoura'];
 // 1 = a vence, -1 = b vence, 0 = empate
 const judge=(a,b)=>[0,1,-1][(a-b+3)%3];
 console.assert(judge(0,2)===1&&judge(1,0)===1&&judge(2,1)===1&&judge(2,0)===-1&&judge(1,1)===0,'regra errada');
@@ -22,25 +22,21 @@ let W=0,H=0,wide=false,homes=[],px=1;
 function manchar(p){const q=p.p.clone().project(cam),R=p.r*px*1.3;g.fillStyle='#b80f17';g.beginPath();g.arc((q.x+1)*W/2,(1-q.y)*H/2,R,0,7);g.fill()}
 const esfera=new T.SphereGeometry(1,8,6),sangue=criarParticulas(T,mundo,std(0xc4101a,{roughness:.3}),200,esfera,p=>{if(Math.random()<.55)manchar(p)}),lascas=criarParticulas(T,mundo,std(0x8d8a88,{flatShading:true}),40,new T.OctahedronGeometry(1));
 
-const glb=await(await fetch('mao.glb')).arrayBuffer(),ler=()=>new GLTFLoader().parseAsync(glb.slice(0),'');
+const glb=await Promise.all(CHAVES.map(async k=>{const q=await fetch(`maos/${k}.glb`);if(!q.ok)throw Error('mão '+k);return q.arrayBuffer()})),ler=k=>new GLTFLoader().parseAsync(glb[CHAVES.indexOf(k)].slice(0),'');
 function pedra3d(){const G=new T.IcosahedronGeometry(.29,1),p=G.attributes.position,v=V();for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i);const n=v.clone().multiplyScalar(9);v.multiplyScalar(1+.13*Math.sin(n.x*2+1)*Math.cos(n.y*1.7)+.09*Math.sin(n.z*2.4+n.y));p.setXYZ(i,v.x*1.15,v.y*.95,v.z)}
   const lisa=G.clone();G.computeVertexNormals();const o=new T.Mesh(G,std(0xb3aeaa,{flatShading:true,roughness:.95}));for(let i=0;i<p.count;i++){v.fromBufferAttribute(p,i).normalize();lisa.attributes.normal.setXYZ(i,v.x,v.y,v.z);lisa.attributes.position.setXYZ(i,p.getX(i),p.getY(i),p.getZ(i))}o.add(new T.Mesh(lisa,bordaFixa));return o}
 function folha3d(){const c=document.createElement('canvas');c.width=384;c.height=256;const x=c.getContext('2d');x.fillStyle='#fff';x.fillRect(0,0,384,256);x.strokeStyle='#9cc3d8';x.lineWidth=5;for(let y=52;y<240;y+=38){x.beginPath();x.moveTo(24,y);x.lineTo(360,y);x.stroke()}x.strokeStyle='#e58a8a';x.beginPath();x.moveTo(62,0);x.lineTo(62,256);x.stroke();x.strokeStyle=INK;x.lineWidth=10;x.strokeRect(3,3,378,250);
   const t=new T.CanvasTexture(c);t.colorSpace=T.SRGBColorSpace;const G=new T.PlaneGeometry(.66,.44,12,1),p=G.attributes.position;for(let i=0;i<p.count;i++)p.setZ(i,.05*Math.cos(p.getX(i)*5));G.computeVertexNormals();return new T.Mesh(G,new T.MeshStandardMaterial({map:t,side:T.DoubleSide,roughness:.9}))}
 function lamina(d){const f=new T.Shape();f.moveTo(-.055*d,-.02);f.lineTo(.05*d,-.02);f.lineTo(.045*d,.6);f.quadraticCurveTo(-.05*d,.48,-.055*d,-.02);const G=new T.ExtrudeGeometry(f,{depth:.02,bevelEnabled:true,bevelSize:.008,bevelThickness:.008,bevelSegments:1});G.translate(0,0,-.01);
-  const o=comBorda(G,std(0xdfe7ea,{metalness:.35,roughness:.25}));o.rotation.y=PI/2;const e=new T.Group();e.add(o);return e}
+  const o=comBorda(G,std(0xeef3f5,{roughness:.3}));o.rotation.y=PI/2;const e=new T.Group();e.add(o);return e}
 
 async function hand(who){
-  const raiz=(await ler()).scene,mao=criarMao(T,raiz);let malha;raiz.traverse(o=>{if(o.isSkinnedMesh)malha=o});
-  malha.material.roughness=.62;malha.material.metalness=0;malha.material.color.setRGB(...(who?[1.5,1.75,1.9]:[.72,.64,.6]));
-  const borda=new T.SkinnedMesh(malha.geometry,contornoMao(new T.MeshBasicMaterial({color:0x231815,side:T.BackSide}),.014));borda.morphTargetInfluences=malha.morphTargetInfluences;borda.bind(malha.skeleton,malha.bindMatrix);borda.frustumCulled=false;malha.parent.add(borda);
-  mao.misturar(POSES.pedra,POSES.pedra,1);const cas=criarCastigos(T,mao,malha,borda,mundo,sangue);
-  const manga=comBorda(new T.CylinderGeometry(.19,.27,2.4,32),std(who?0x3d5a98:0xe2574c)),punho=comBorda(new T.CylinderGeometry(.205,.205,.12,32),std(0xffffff));manga.position.set(-.1,-1.2,0);punho.position.set(-.1,.02,0);raiz.add(manga,punho);
-  const pedra=pedra3d();pedra.position.set(.14,.62,.02);const folha=folha3d();folha.position.set(.13,.8,.02);folha.rotation.set(0,PI/2,0);raiz.add(pedra,folha);
-  const L=['index1','middle1'].map((n,i)=>{const l=lamina(i?-1:1);l.position.x=.12;mao.osso[n].add(l);return l});
-  const mira=new T.Object3D();mira.position.set(.09,.97,-.077);raiz.add(mira);
-  const grupo=new T.Group(),lado=new T.Group();raiz.position.x=.07;lado.rotation.y=-PI/2;lado.add(raiz);const esp=new T.Group();esp.scale.x=who?1:-1;esp.add(lado);grupo.add(esp);mundo.add(grupo);
-  const h={who,x:0,y:0,z:0,a:0,mao,cas,grupo,mira,machucado:false,malha,
+  const mao=await criarMaos(T,ler,who,{contorno,cena:mundo,sangue}),{raiz}=mao;
+  const manga=comBorda(new T.CylinderGeometry(.215,.27,2.4,32),std(who?0x2f62c9:0xd0282c,{roughness:.55}));manga.position.set(0,-1.36,0);raiz.add(manga);
+  const pedra=pedra3d();pedra.position.set(.16,.6,.0);const folha=folha3d();folha.position.set(.15,.82,0);folha.rotation.set(0,PI/2,0);raiz.add(pedra,folha);
+  const L=Object.entries(mao.angulos).map(([n,a],i)=>{const l=lamina(i?-1:1);l.position.x=.11;l.rotation.x=a;l.scale.z=-1;const e=new T.Group();e.add(l);mao.tesoura.osso[n].add(e);return e});
+  const grupo=new T.Group(),lado=new T.Group();lado.rotation.y=-PI/2;lado.add(raiz);const esp=new T.Group();esp.scale.x=who?-1:1;esp.add(lado);grupo.add(esp);mundo.add(grupo);
+  const h={who,x:0,y:0,z:0,a:0,mao,manga,grupo,machucado:false,
     escala(q,k){for(const o of q==='lamina'?L:[q==='pedra'?pedra:folha]){o.visible=k>.02;o.scale.setScalar(Math.max(k,.02))}},
     por(dy=0){grupo.position.set(h.x,h.y+dy,h.z);grupo.rotation.z=h.a}};
   ['pedra','folha','lamina'].forEach(q=>h.escala(q,0));return h}
@@ -63,7 +59,7 @@ let chao=-1,shake=0,last=0,busy=false,score=[0,0];
 function frame(t){const dt=Math.min((t-last)/1000,.04);last=t;
   hands.forEach(h=>h.por(!busy&&!calm?Math.sin(t/420+h.who*2)*.014:0));
   mundo.position.set(0,0,0);if(shake>.002&&!calm){mundo.position.set((Math.random()-.5)*shake,(Math.random()-.5)*shake,0);shake*=.88}
-  mundo.updateMatrixWorld(true);sangue.passo(dt);lascas.passo(dt);hands.forEach(h=>h.cas.passo(dt,chao));r.render(s,cam);requestAnimationFrame(frame)}
+  mundo.updateMatrixWorld(true);sangue.passo(dt);lascas.passo(dt);hands.forEach(h=>h.mao.dedos.passo(dt,chao));r.render(s,cam);requestAnimationFrame(frame)}
 const boom=$('boom');
 function say(txt,p,dx=0,dy=0){const q=p.clone().project(cam),X=Math.max(80,Math.min(W-80,(q.x+1)*W/2+dx)),Y=Math.max(70,Math.min(H-60,(1-q.y)*H/2+dy));boom.lastElementChild.textContent=txt;boom.style.left=X+'px';boom.style.top=Y+'px';boom.hidden=false;boom.classList.remove('pop');void boom.offsetWidth;boom.classList.add('pop');clearTimeout(say.t);say.t=setTimeout(()=>boom.hidden=true,750)}
 
@@ -87,7 +83,7 @@ const buzz=p=>{try{navigator.vibrate?.(p)}catch{}};
 const wait=ms=>new Promise(f=>setTimeout(f,ms)),io=k=>k<.5?2*k*k:1-2*(1-k)**2,inn=k=>k*k*k,out=k=>1-(1-k)**3,mix=(a,b,k)=>a+(b-a)*k;
 const tween=(ms,f,e=io)=>new Promise(fim=>{let t0;const q=t=>{t0??=t;const k=Math.min(1,(t-t0)/ms);f(e(k));k<1?requestAnimationFrame(q):fim()};requestAnimationFrame(q)});
 function go(h,to,ms,e){const a={x:h.x,y:h.y,z:h.z,a:h.a},da=to.a===undefined?0:Math.atan2(Math.sin(to.a-a.a),Math.cos(to.a-a.a)),tz=to.z??0;return tween(ms,k=>{h.x=mix(a.x,to.x,k);h.y=mix(a.y,to.y,k);h.z=mix(a.z,tz,k);h.a=a.a+da*k},e)}
-const pose=(h,p,ms)=>{const de=clone(h.mao.atual);return tween(ms,k=>h.mao.misturar(de,p,k),out)};
+const pose=(h,k,ms)=>h.mao.atual===k?Promise.resolve():tween(ms,t=>h.mao.estalo(k,t),t=>t);
 const grow=(h,q,to,ms)=>tween(ms,k=>h.escala(q,to?k:1-k));
 // ponto à frente da casa da mão: f = para frente, l = para o lado, z = na direção de quem joga
 const ahead=(h,f,l=0,z=0)=>{const[x,y,a]=homes[h.who];return{x:x-Math.sin(a)*f+Math.cos(a)*l,y:y+Math.cos(a)*f+Math.sin(a)*l,z,a}};
@@ -101,7 +97,7 @@ async function stone(w,l){
   const q=ahead(l,.8),p=V(q.x,q.y,.35);shake=.17;buzz([90,40,60]);noise(320,380,1);tone(130,38,300,.7);noise(90,2600,.35,'highpass');
   say('CRAC!',p,wide?0:W*.27,wide?-H*.3:l.who?H*.17:-H*.17);
   lascas.jorrar(p,V(0,1,.4),16,1.3,1.6);sangue.jorrar(p,V(0,1,.2),12,1.1);
-  l.machucado=true;l.mao.misturar(POSES.papel,POSES.papel,1);l.mao.torto=1;
+  l.machucado=true;l.mao.feriu();l.mao.ver('papel');l.mao.entorta(1);
   const s2=ahead(l,-.14);l.x=s2.x;l.y=s2.y;
   await wait(170);
   await Promise.all([back(w,420),tremble(l,900,.08)]);
@@ -109,31 +105,31 @@ async function stone(w,l){
 
 async function snip(w,l){
   await Promise.all([grow(w,'lamina',1,260),tone(1800,2600,260,.06,'sine')]);
-  const d=l.cas.proximo();l.por();l.grupo.updateMatrixWorld(true);
+  const D=l.mao.dedos,d=D.proximo();l.por();l.grupo.updateMatrixWorld(true);
   // a tesoura entra pelo lado do mindinho, atravessada no dedo
-  const alvo=l.cas.centro(d),eixo=l.cas.rumo(d).setZ(0).normalize(),fora=V(-eixo.y,eixo.x),polegar=l.mao.osso.thumb2.getWorldPosition(V());if(fora.dot(polegar.sub(alvo))>0)fora.negate();
-  const ang=Math.atan2(fora.x,-fora.y),spot=f=>{w.grupo.position.set(0,0,0);w.grupo.rotation.z=ang;w.grupo.updateMatrixWorld(true);const m=w.mira.getWorldPosition(V());w.por();return{x:alvo.x-m.x+fora.x*f,y:alvo.y-m.y+fora.y*f,z:alvo.z-m.z,a:ang}};
-  const abre=clone(POSES.tesoura),lados=k=>{abre.index[3]=mix(7,-20,k);abre.middle[3]=mix(-4,19,k);w.mao.misturar(abre,abre,1)},mover=(a,b,ms)=>tween(ms,k=>lados(mix(a,b,k)),inn);
+  const alvo=D.centro(d),eixo=D.rumo(d).setZ(0).normalize(),fora=V(-eixo.y,eixo.x),polegar=l.mao.papel.osso.thumb2.getWorldPosition(V());if(fora.dot(polegar.sub(alvo))>0)fora.negate();
+  const ang=Math.atan2(fora.x,-fora.y),spot=f=>{w.grupo.position.set(0,0,0);w.grupo.rotation.z=ang;w.grupo.updateMatrixWorld(true);const m=w.mao.mira.getWorldPosition(V());w.por();return{x:alvo.x-m.x+fora.x*f,y:alvo.y-m.y+fora.y*f,z:alvo.z-m.z,a:ang}};
+  const mover=(a,b,ms)=>tween(ms,k=>w.mao.abrir(mix(a,b,k)),inn);
   const longe=spot(.42),perto=spot(0);
-  await Promise.all([go(w,{...longe,z:.5},520),mover(.35,1,520)]);
+  await Promise.all([go(w,{...longe,z:.5},520),mover(.8,1,520)]);
   tremble(l,560,.03);
   await Promise.all([go(w,longe,160),mover(1,.1,110)]);noise(60,4200,.5,'highpass');await mover(.1,1,130);
   await go(w,perto,260);await wait(180);
   await mover(1,0,90);
   noise(110,3200,.9,'highpass');tone(900,240,120,.25,'square');buzz([40,30,140]);shake=.08;
-  l.machucado=true;l.cas.cortar(d,fora.clone().negate());l.cas.esguichar(d,36,1.7);
+  l.machucado=true;l.mao.feriu();D.cortar(d,fora.clone().negate());D.esguichar(d,36,1.7);
   say('TCHAC!',alvo,wide?-W*.2:-W*.32,wide?-H*.1:l.who?H*.2:-H*.2);
   const volta=go(w,spot(.6),300).then(()=>back(w,460));
-  for(let k=0;k<7;k++){await wait(130);l.cas.esguichar(d,13-k,1.5-k*.17);if(k%2)noise(70,900,.16)}
-  await volta;await Promise.all([grow(w,'lamina',0,180),pose(w,POSES.tesoura,180)])}
+  for(let k=0;k<7;k++){await wait(130);D.esguichar(d,13-k,1.5-k*.17);if(k%2)noise(70,900,.16)}
+  await volta;await Promise.all([grow(w,'lamina',0,180),mover(0,.8,180)]);w.mao.parada()}
 
 async function papercuts(w,l){
   await grow(w,'folha',1,240);
-  const f=vao()-1.25;await go(w,ahead(w,f,-.45,.42),300);l.machucado=true;const n=10,t=l.cas.total;let c=0;
+  const f=vao()-1.25;await go(w,ahead(w,f,-.45,.42),300);l.machucado=true;l.mao.feriu();const n=10,t=l.mao.cortes.total;let c=0;
   for(let k=0;k<n;k++){
     const d=k%2?-1:1;noise(110,2600+k*160,.4,'bandpass');
     const passa=go(w,{...ahead(w,f+(k%3)*.1,.45*d,.42),a:homes[w.who][2]-d*.35},k<2?190:120,out);
-    await wait(k<2?70:45);while(c<Math.ceil((k+1)*t/n))l.cas.abrir(c++);buzz(14);shake=.025;await passa;
+    await wait(k<2?70:45);while(c<Math.ceil((k+1)*t/n))l.mao.cortes.abrir(c++);buzz(14);shake=.025;await passa;
     if(k===4){const q=ahead(l,.5);say('ZÁS ZÁS!',V(q.x,q.y),wide?0:-W*.3,wide?-H*.32:0)}}
   await Promise.all([back(w),tremble(l,800,.05)]);
   await grow(w,'folha',0,180)}
@@ -146,11 +142,11 @@ async function play(mine){
   if(busy)return;busy=true;
   abreSom();volume(combate,.9);
   picks.forEach((b,i)=>{b.disabled=true;b.classList.toggle('sel',i===mine)});
-  const his=Math.random()*3|0;hands.forEach(h=>h.cas.varrer());
+  const his=Math.random()*3|0;hands.forEach(h=>h.mao.dedos.varrer());
   for(const n of['Pedra…','papel…','tesoura…']){msg(n);tone(300,180,90,.3);
     await Promise.all(hands.map(h=>go(h,ahead(h,-.16),150)));await Promise.all(hands.map(h=>go(h,ahead(h,.04),150,inn)));buzz(10)}
   msg('já!');tone(420,640,150,.35);volume(musica,.18,.03); // a trilha segura a respiração no resultado
-  await Promise.all([pose(me,POSES[CHAVES[mine]],130),pose(op,POSES[CHAVES[his]],130),back(me,130),back(op,130)]);
+  await Promise.all([pose(me,CHAVES[mine],190),pose(op,CHAVES[his],190),back(me,130),back(op,130)]);
   await wait(650);
   const v=judge(mine,his);
   if(!v){volume(musica,.75,.3);msg(`Empate: ${NOMES[mine].toLowerCase()} com ${NOMES[his].toLowerCase()}. De novo!`);await wait(1300)}
@@ -160,19 +156,18 @@ async function play(mine){
     if(score[w.who]===2){volume(combate,0,.3);volume(musica,.3);
       msg(v>0?`Você venceu por ${score[0]} a ${score[1]}!`:`A máquina venceu por ${score[1]} a ${score[0]}.`);
       [523,659,784].forEach((f,i)=>setTimeout(()=>v>0?tone(f,f,260,.3):tone(f/2,f/3,300,.25),i*150));
-      pose(w,POSES.tesoura,200);for(let i=0;i<3;i++){await go(w,ahead(w,.14),170,out);await go(w,ahead(w,0),170)}
+      pose(w,'tesoura',200);for(let i=0;i<3;i++){await go(w,ahead(w,.14),170,out);await go(w,ahead(w,0),170)}
       $('picks').hidden=true;$('again').hidden=false;$('replay').focus({preventScroll:true});return}
     msg(v>0?'Ponto seu!':'Ponto da máquina.');await wait(1100)}
   // entre rodadas: curativos, e os dedos continuam meio tortos
-  await Promise.all(hands.flatMap(h=>{if(h.machucado){h.machucado=false;h.cas.curar();h.mao.torto*=.3}return[pose(h,POSES.pedra,220),back(h,220)]}));
+  await Promise.all(hands.flatMap(h=>{if(h.machucado){h.machucado=false;h.mao.curar()}return[pose(h,'pedra',220),back(h,220)]}));
   volume(combate,0,.4);busy=false;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg(v?'Próxima rodada: escolha':'Escolha de novo')}
-function reset(){volume(musica,.75,.3);score=[0,0];show();hands.forEach(h=>{h.machucado=false;h.cas.limpar();h.mao.torto=0;h.mao.misturar(POSES.pedra,POSES.pedra,1);home(h)});sangue.limpar();campo();busy=false;$('picks').hidden=false;$('again').hidden=true;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg('Escolha sua jogada')}
+function reset(){volume(musica,.75,.3);score=[0,0];show();hands.forEach(h=>{h.machucado=false;h.mao.limpar();home(h)});sangue.limpar();campo();busy=false;$('picks').hidden=false;$('again').hidden=true;picks.forEach(b=>{b.disabled=false;b.classList.remove('sel')});msg('Escolha sua jogada')}
 
 /* ---------- ícones dos botões: a própria mão 3D ---------- */
 export function retrato(chave,n,k=1,ctx){
-  r.setPixelRatio(1);r.setSize(n,n,false);const c=new T.PerspectiveCamera(20,1,.1,20),meio=chave==='pedra'?.36:.5,alto=(chave==='pedra'?.92:1.2)/k;c.position.set(0,meio,alto/2/Math.tan(PI/18));
-  op.grupo.visible=false;me.x=me.y=me.a=me.z=0;me.por();me.mao.misturar(POSES[chave],POSES[chave],1);const m=me.grupo.children[0].children[0].children[0].children.filter(o=>o.isMesh&&o.geometry.type==='CylinderGeometry');m.forEach(o=>o.visible=false);
-  r.render(s,c);ctx.drawImage(r.domElement,0,0);m.forEach(o=>o.visible=true);op.grupo.visible=true}
+  r.setPixelRatio(1);r.setSize(n,n,false);const c=new T.PerspectiveCamera(20,1,.1,20),meio=chave==='pedra'?.23:.38,alto=(chave==='pedra'?1.12:1.42)/k;c.position.set(0,meio,alto/2/Math.tan(PI/18));
+  op.grupo.visible=me.manga.visible=false;me.x=me.y=me.a=me.z=0;me.por();me.mao.ver(chave);r.render(s,c);ctx.drawImage(r.domElement,0,0);op.grupo.visible=me.manga.visible=true}
 picks.forEach((b,i)=>{b.onclick=()=>play(i);retrato(CHAVES[i],156,1,b.firstChild.getContext('2d'))});
 $('replay').onclick=reset;
 try{if(!localStorage.getItem('jokenpo-aviso'))window.abertura.then(()=>{$('aviso').showModal();localStorage.setItem('jokenpo-aviso','1')})}catch{}
