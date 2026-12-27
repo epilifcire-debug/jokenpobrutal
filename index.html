@@ -63,10 +63,18 @@ footer small{display:block;font-size:13px}
 dialog{border:3px solid var(--ink);border-radius:18px;background:#fff;color:var(--ink);max-width:min(420px,calc(100vw - 32px));padding:20px}
 dialog::backdrop{background:#231815aa}
 dialog h2{font-size:24px}
+dialog .claro{background:#fff;margin-top:10px}dialog{max-height:calc(100dvh - 24px);overflow-y:auto}
 dialog li{margin:8px 0}dialog ul{padding-left:20px}
 dialog button{width:100%;min-height:48px;background:var(--sun);border:3px solid var(--ink);border-radius:14px}
 #upd,#err{position:fixed;left:16px;right:16px;bottom:16px;max-width:480px;margin:auto;background:#fff;border:3px solid var(--ink);border-radius:16px;padding:14px;display:flex;gap:12px;align-items:center;justify-content:space-between;z-index:9}
 #upd button,#err button{min-height:44px;padding:0 16px;background:var(--sun);border:3px solid var(--ink);border-radius:12px}
+/* celular deitado: placar ao lado do título e botões baixos, tudo sem rolar */
+@media (orientation:landscape) and (max-height:559px){
+body{min-height:0;display:grid;grid-template:"topo placar" auto "palco palco" minmax(0,1fr) "msg msg" auto "jogada jogada" auto "pe pe" auto/1fr auto}
+header{grid-area:topo;padding:0 16px}.score{grid-area:placar;gap:28px;align-items:center;padding:0 16px 0 0}#stage{grid-area:palco}#msg{grid-area:msg;min-height:0;font-size:19px;padding:5px 16px}
+#picks,#again{grid-area:jogada;height:66px}#picks button{height:60px;display:flex;align-items:center;justify-content:center;gap:8px}#picks canvas{width:48px;height:48px;margin:0}#again button{height:60px}
+footer{grid-area:pe;padding:2px 16px 4px;font-size:13px}footer small{display:inline;margin-left:8px}
+}
 </style>
 <div id="picks" role="group" aria-label="Sua jogada">
 <button data-p="0" disabled><canvas width="156" height="156" aria-hidden="true"></canvas>Pedra</button>
@@ -76,7 +84,13 @@ dialog button{width:100%;min-height:48px;background:var(--sun);border:3px solid 
 <div id="again" hidden><button id="replay">Jogar de novo</button></div>
 <footer><a href="https://www.efcsys.com" target="_blank" rel="noopener">by: efcsys</a><small>v2.2.0</small></footer>
 
-<dialog id="dlg" aria-labelledby="dt"><h2 id="dt">Regras</h2>
+<dialog id="aviso" aria-labelledby="at"><h2 id="at">Antes de lutar</h2>
+<p>O jogo tem sangue e dedo cortado, tudo em desenho animado. Pode não agradar crianças pequenas.</p>
+<form method="dialog"><button autofocus>Entendi, vamos lutar</button></form></dialog>
+<dialog id="sair" aria-labelledby="st"><h2 id="st">Sair da luta?</h2>
+<p>O placar desta luta se perde.</p>
+<form method="dialog"><button autofocus>Continuar lutando</button><button id="sairSim" class="claro">Sair</button></form></dialog>
+<dialog id="dlg" aria-labelledby="dt"><h2 id="dt" tabindex="-1" autofocus style="outline:none">Regras</h2>
 <ul><li>Pedra quebra a tesoura: a perdedora leva uma pedrada e fica com os dedos tortos.</li>
 <li>Tesoura corta o papel: a perdedora perde um dedo.</li>
 <li>Papel embrulha a pedra: a perdedora fica cheia de cortes de papel.</li>

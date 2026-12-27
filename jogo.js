@@ -175,6 +175,19 @@ export function retrato(chave,n,k=1,ctx){
   r.render(s,c);ctx.drawImage(r.domElement,0,0);m.forEach(o=>o.visible=true);op.grupo.visible=true}
 picks.forEach((b,i)=>{b.onclick=()=>play(i);retrato(CHAVES[i],156,1,b.firstChild.getContext('2d'))});
 $('replay').onclick=reset;
+try{if(!localStorage.getItem('jokenpo-aviso')){$('aviso').showModal();localStorage.setItem('jokenpo-aviso','1')}}catch{}
+function perguntaSair(){if(!$('again').hidden||!busy&&!score[0]&&!score[1])return false;$('sair').showModal();return true}
+$('sairSim').onclick=()=>{saindo=true;history.back()};
+// Voltar do Android: fecha o que estiver aberto ou pergunta, em vez de sair do jogo no meio da partida.
+// O navegador só respeita uma entrada do histórico criada depois de um toque, por isso ela é posta no clique.
+let saindo = false, voltaPronta = history.state?.volta === 1;
+addEventListener('click', () => { if (!voltaPronta) { voltaPronta = true; history.pushState({ volta: 1 }, ''); } }, true);
+addEventListener('popstate', () => {
+  voltaPronta = false;
+  if (saindo) return history.back();
+  const d = document.querySelector('dialog[open]');
+  if (d) d.close(); else if (!perguntaSair()) history.back();
+});
 const rotuloSom=()=>{$('sound').textContent=on?'Som ligado':'Som mudo';$('sound').setAttribute('aria-pressed',on)};rotuloSom();
 $('sound').onclick=()=>{on=!on;try{localStorage.setItem('jokenpo-som',on?'1':'0')}catch{}volume(geral,on?1:0,.01);rotuloSom()};
 size();reset();new ResizeObserver(size).observe(palco);requestAnimationFrame(frame);
