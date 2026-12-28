@@ -3,8 +3,10 @@ import{GLTFLoader}from'./vendor/loaders/GLTFLoader.js';
 import{criarMaos,CHAVES}from'./maos.js';
 import{criarParticulas}from'./castigos.js';
 import{compor}from'./trilha.js';
+import{criaAjustes}from'./ajustes.js';
 const $=i=>document.getElementById(i),fundo=$('fundo'),g=fundo.getContext('2d'),palco=$('stage');
-const INK='#231815',PI=Math.PI,calm=matchMedia('(prefers-reduced-motion:reduce)').matches,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+const INK='#231815',PI=Math.PI,V=(x=0,y=0,z=0)=>new T.Vector3(x,y,z);
+let calm=document.documentElement.classList.contains('calmo');
 const NOMES=['Pedra','Papel','Tesoura'];
 // 1 = a vence, -1 = b vence, 0 = empate
 const judge=(a,b)=>[0,1,-1][(a-b+3)%3];
@@ -64,12 +66,12 @@ const boom=$('boom');
 function say(txt,p,dx=0,dy=0){const q=p.clone().project(cam),X=Math.max(80,Math.min(W-80,(q.x+1)*W/2+dx)),Y=Math.max(70,Math.min(H-60,(1-q.y)*H/2+dy));boom.lastElementChild.textContent=txt;boom.style.left=X+'px';boom.style.top=Y+'px';boom.hidden=false;boom.classList.remove('pop');void boom.offsetWidth;boom.classList.add('pop');clearTimeout(say.t);say.t=setTimeout(()=>boom.hidden=true,750)}
 
 /* ---------- som ---------- */
-let ac,geral,musica,combate,on=true;try{on=localStorage.getItem('jokenpo-som')!=='0'}catch{}
+let ac,geral,trilha,musica,combate,on=true,comMusica=true;try{on=localStorage.getItem('jokenpo-som')!=='0';comMusica=localStorage.getItem('jokenpo-musica')!=='0'}catch{}
 // só depois de um toque o navegador libera som; cada toque também acorda o som que o iPhone parou
 function abreSom(){
   if(!ac){try{ac=new AudioContext()}catch{return}
     const limite=ac.createDynamicsCompressor(),ganho=(v,para)=>{const k=ac.createGain();k.gain.value=v;k.connect(para);return k};limite.connect(ac.destination);
-    geral=ganho(on?1:0,limite);musica=ganho(.75,geral);combate=ganho(0,musica);
+    geral=ganho(on?1:0,limite);trilha=ganho(comMusica?1:0,geral);musica=ganho(.75,trilha);combate=ganho(0,musica);
     compor().then(({base,luta})=>{const t=ac.currentTime+.05;for(const[b,para]of[[base,musica],[luta,combate]]){const f=ac.createBufferSource();f.buffer=b;f.loop=true;f.connect(para);f.start(t)}}).catch(e=>console.warn('trilha:',e.message))}
   if(ac.state!=='running'&&!document.hidden)ac.resume().catch(()=>{})}
 for(const e of['pointerdown','pointerup','keydown'])addEventListener(e,abreSom,{capture:true});
@@ -183,6 +185,10 @@ addEventListener('popstate', () => {
   const d = document.querySelector('dialog[open]');
   if (d) d.close(); else if (!perguntaSair()) history.back();
 });
-const rotuloSom=()=>{$('sound').textContent=on?'Som ligado':'Som mudo';$('sound').setAttribute('aria-pressed',on)};rotuloSom();
-$('sound').onclick=()=>{on=!on;try{localStorage.setItem('jokenpo-som',on?'1':'0')}catch{}volume(geral,on?1:0,.01);rotuloSom()};
+const rotuloSom=()=>{$('somOnda').toggleAttribute('hidden',!on);$('somX').toggleAttribute('hidden',on);$('sound').setAttribute('aria-label',on?'Desligar som':'Ligar som')};rotuloSom();
+const mudaSom=v=>{on=v;try{localStorage.setItem('jokenpo-som',on?'1':'0')}catch{}volume(geral,on?1:0,.01);rotuloSom()};
+$('sound').onclick=()=>mudaSom(!on);
+const ajustes=criaAjustes('jokenpo',{calmo:v=>calm=v,chaves:[{nome:'Som',texto:'Pancadas, gritos e música',ligada:()=>on,muda:mudaSom},
+  {nome:'Música',texto:'Desligue para ouvir só as pancadas',ligada:()=>comMusica,muda:v=>{comMusica=v;try{localStorage.setItem('jokenpo-musica',v?'1':'0')}catch{}volume(trilha,v?1:0)}}]});
+$('bAjustes').onclick=()=>ajustes.abre();
 size();reset();new ResizeObserver(size).observe(palco);requestAnimationFrame(frame);
